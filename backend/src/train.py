@@ -1,4 +1,5 @@
 import torch
+from pathlib import Path
 import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import DataLoader
@@ -11,7 +12,7 @@ class VeloLoss(nn.Module):
     def __init__(self):
         super(VeloLoss, self).__init__()
         self.mse = nn.MSELoss()
-        self.bce = nn.BCEWithLogitsLoss()
+        self.bce = nn.BCELoss()
         self.lambda_coord = 5.0
         self.lambda_noobj = 0.5
 
@@ -36,7 +37,7 @@ class VeloLoss(nn.Module):
         # Loss для пустых ячеек (штраф за галлюцинации)
         p_noobj = predictions[no_exists_filter][:, 0]
         t_noobj = targets[no_exists_filter][:, 0]
-        loss_noobj = self.bce(p_noobj, t_noobj)
+        loss_noobj = self.bce(p_noobj, t_noobj) if p_noobj.numel() else predictions.sum() * 0
 
         return self.lambda_coord * loss_coord + loss_conf + self.lambda_noobj * loss_noobj
 
@@ -79,6 +80,8 @@ def train():
     optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
     criterion = VeloLoss()
 
+    output = Path("weights")
+    output.mkdir(exist_ok=True)
     print("Starting training...")
     for epoch in range(EPOCHS):
         model.train()
@@ -100,10 +103,10 @@ def train():
 
         # Сохраняем промежуточный чекпоинт каждые 10 эпох
         if (epoch + 1) % 10 == 0:
-            torch.save(model.state_dict(), f"velo_model_e{epoch+1}.pth")
+            torch.save(model.state_dict(), output / f"velo_model_e{epoch+1}.pth")
 
     # Финальное сохранение
-    torch.save(model.state_dict(), "model_weights.pth")
+    torch.save(model.state_dict(), output / "model_weights.pth")
     print("Training finished. Weights saved to model_weights.pth")
 
 if __name__ == "__main__":

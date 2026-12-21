@@ -7,7 +7,7 @@ class VeloTrackDetector(nn.Module):
     def __init__(self):
         super(VeloTrackDetector, self).__init__()
         # Используем ResNet18 как экстрактор признаков
-        resnet = models.resnet18(weights=models.ResNet18_Weights.DEFAULT)
+        resnet = models.resnet18(weights=None)
         # Убираем последние два слоя (avgpool и fc)
         self.features = nn.Sequential(*list(resnet.children())[:-2])
         
