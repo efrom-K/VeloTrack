@@ -2,7 +2,7 @@
 
 **Upload a road photo and see which cars the model counted.** VeloTrack draws a box and confidence score around each detection and gives you the count for that one image. Run it on a laptop or a server; the inference process never sends your photos to a model API.
 
-![Python](https://img.shields.io/badge/Python-3.11–3.13-3776AB?style=flat-square) ![PyTorch](https://img.shields.io/badge/PyTorch-2.9.1-EE4C2C?style=flat-square) ![UI](https://img.shields.io/badge/UI-Streamlit-FF4B4B?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.11–3.13-3776AB?style=flat-square) ![PyTorch](https://img.shields.io/badge/PyTorch-2.9.1-EE4C2C?style=flat-square) ![UI](https://img.shields.io/badge/UI-Streamlit-FF4B4B?style=flat-square) [![MIT](https://img.shields.io/badge/License-MIT-2E8B57?style=flat-square)](LICENSE) [![CPU checks](https://github.com/efrom-K/VeloTrack/actions/workflows/check.yml/badge.svg)](https://github.com/efrom-K/VeloTrack/actions/workflows/check.yml)
 
 [Start locally](#run-it-locally) · [Choose a detector](#choose-a-detector) · [Performance](#measured-on-apple-m2) · [Docker & training](#docker-and-training)
 
@@ -96,3 +96,7 @@ python -m unittest discover -s tests -v
 ```
 
 The desktop/mobile-width browser smoke also exercised both detectors, drawing the boxes, and a malformed upload. Future work: evaluate precision/recall on labeled held-out scenes and validate hardware-specific deployments before making broader accuracy or performance claims.
+
+## License
+
+Original VeloTrack source code is released under the [MIT License](LICENSE). Third-party libraries, model weights, photos and datasets retain their own terms.
