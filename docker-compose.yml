@@ -17,7 +17,6 @@ services:
       context: ./backend
       dockerfile: Dockerfile.backend
     volumes:
-      - ./backend:/app
       - ./weights:/app/weights
       - ./data:/app/data
     shm_size: '2gb'

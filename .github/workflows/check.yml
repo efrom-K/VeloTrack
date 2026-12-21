@@ -1,0 +1,24 @@
+name: CPU checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU wheels on Linux and Windows
+        if: runner.os != 'macOS'
+        run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 torchvision==0.24.1
+      - run: python -m pip install -r frontend/requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Streamlit entry point without model download
+        run: python tests/smoke_ui.py

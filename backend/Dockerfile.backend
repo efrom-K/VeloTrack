@@ -16,7 +16,7 @@ COPY requirements.txt .
 RUN pip3 install --no-cache-dir -r requirements.txt
 
 # Копируем исходный код
-COPY src/ .
+COPY src/ ./src/
 
 # Команда по умолчанию (запуск обучения или сервера)
 CMD ["python3", "src/train.py"]
