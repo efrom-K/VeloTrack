@@ -1,14 +1,14 @@
 # VeloTrack
 
-**Upload a road photo and see which cars the model counted.** VeloTrack draws a box and confidence score around each detection and gives you the count for that one image. Run it on a laptop or a server; the inference process never sends your photos to a model API.
+**Count cars in a road photo, or count car passages across a line in a short video.** A self-hosted computer-vision application with local model inference, visible detection boxes and downloadable results.
 
 ![Python](https://img.shields.io/badge/Python-3.11–3.13-3776AB?style=flat-square) ![PyTorch](https://img.shields.io/badge/PyTorch-2.9.1-EE4C2C?style=flat-square) ![UI](https://img.shields.io/badge/UI-Streamlit-FF4B4B?style=flat-square) [![MIT](https://img.shields.io/badge/License-MIT-2E8B57?style=flat-square)](LICENSE) [![CPU checks](https://github.com/efrom-K/VeloTrack/actions/workflows/check.yml/badge.svg)](https://github.com/efrom-K/VeloTrack/actions/workflows/check.yml)
 
-[Start locally](#run-it-locally) · [Choose a detector](#choose-a-detector) · [Performance](#measured-on-apple-m2) · [Docker & training](#docker-and-training)
+[Quick start](#quick-start) · [Photo detection](#photo-detection) · [Video passages](#video-passages) · [Measured results](#measured-results) · [Tests](#tests)
 
-## Run it locally
+## Quick start
 
-Install Python 3.11–3.13 and use a virtual environment. From a terminal:
+Install Python 3.11–3.13. For video, additionally install **FFmpeg**, including `ffprobe`, and make sure both commands are on `PATH`. On macOS: `brew install ffmpeg`; Debian/Ubuntu: `sudo apt install ffmpeg`; Windows: install from [FFmpeg's official download page](https://ffmpeg.org/download.html). The Docker frontend includes FFmpeg.
 
 ```sh
 git clone https://github.com/efrom-K/VeloTrack.git
@@ -16,87 +16,112 @@ cd VeloTrack
 python -m venv .venv
 ```
 
-Activate it with `source .venv/bin/activate` (macOS/Linux) or `.\.venv\Scripts\Activate.ps1` (Windows PowerShell). Then:
+Activate `.venv` (`source .venv/bin/activate` on macOS/Linux or `.\.venv\Scripts\Activate.ps1` in PowerShell):
 
 ```sh
 python -m pip install -r frontend/requirements.txt
-python -m streamlit run frontend/app.py --server.address=127.0.0.1
+python -m streamlit run frontend/app.py --server.address=127.0.0.1 --server.maxUploadSize=16
 ```
 
-Open **http://localhost:8501**. Leave **Pretrained · COCO SSDLite** selected, upload a JPG or PNG, then click **Analyze photo**. The first analysis downloads [official Torchvision weights](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.detection.ssdlite320_mobilenet_v3_large.html) (~13.4 MB) into the Torch cache. Later runs use the cache and can work offline. To use a network without downloads, provision that cache beforehand or supply your own trained checkpoint in custom mode.
+Open <http://localhost:8501>. The first pretrained analysis downloads official Torchvision weights; cached models can run offline. No upload is sent to a model API. Use only a trusted local server: VeloTrack has no user authentication, and should not be exposed directly to the Internet.
 
-The minimum-confidence slider controls which boxes are counted. A lower threshold may recover small or partly obscured cars, but also admits false positives. A car appearing in two photos is counted separately; this is **not** a multi-frame tracker, traffic counter or number-plate reader.
-
-## Choose a detector
-
-| Mode | What runs | When to choose it |
-| --- | --- | --- |
-| **Pretrained · COCO SSDLite** | MobileNetV3 + SSDLite, 320-pixel input, car category only; detector includes NMS | Default for a fresh clone. Trucks, motorcycles and buses are not counted as cars. |
-| **Custom · VeloTrack ResNet18** | Original 224×224 model with a 7×7 detection head; overlapping boxes suppressed at 0.4 IoU | Compare your own trained checkpoints. Faster in our test, but its results depend entirely on the checkpoint. |
-
-Custom mode reads **`weights/model_weights.pth`** from the project root or the path set in **`VELOTRACK_WEIGHTS`**. Supply a trusted compatible PyTorch state dict. No custom checkpoint or training dataset is bundled. Missing weights produce an error, never a plausible-looking count from a randomly initialized model. The frontend loads a complete checkpoint without separately downloading ImageNet backbone weights.
-
-## Measured on Apple M2
-
-MacBook Air M2, 8 GB unified memory, native arm64 Python 3.13.18, PyTorch 2.9.1 / Torchvision 0.24.1, CPU with up to 4 Torch threads. Same 960×536 JPEG decoded to RGB before timing. Each fresh process ran five warmups then 30 timed analyses at confidence 0.45.
-
-| Detector | Median per photo | p95 | Peak process RSS | Boxes on fixture |
-| --- | ---: | ---: | ---: | ---: |
-| COCO SSDLite | 73.62 ms | 83.81 ms | 333.5 MiB | 5 |
-| Original grid, local trained checkpoint | 14.50 ms | 15.12 ms | 364.5 MiB | 0 |
-
-Times include preprocessing, forward pass, box filtering and painting the output image; they **exclude** disk decode, import, weights download/load, browser upload and rendering. Peak RSS includes importing the Python runtime and model libraries and is **not** idle UI memory. The two models disagreed on this photo: these are throughput measurements and model outputs, **not** ground truth, real-time FPS guarantees or an accuracy comparison. Use labeled photos from your actual camera before relying on counts.
-
-Benchmark fixture (not redistributed): [Volkswagen Golf Alltrack (2020) 1X7A0289](https://commons.wikimedia.org/wiki/File:Volkswagen_Golf_Alltrack_(2020)_1X7A0289.jpg) by Alexander Migl, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), 960px rendition. To time a photo of your own:
-
-```sh
-python frontend/benchmark.py --image road.jpg --detector coco --runs 30
-python frontend/benchmark.py --image road.jpg --detector grid --runs 30
-```
-
-Peak RSS is reported on macOS and Linux; Windows reports null for that metric.
-
-## Where it runs
-
-- **macOS:** native M2 CPU run verified. No MPS performance claim.
-- **Linux / Windows:** Python server entry point and browser UI; a compatible PyTorch installation is required. CUDA is selected when available, otherwise CPU. Those host/device combinations were not benchmarked in this run.
-- **Android / iPhone:** browser clients of a reachable server, not native apps or on-device inference. Desktop Chromium at 1280px and a 390px mobile-sized viewport passed the upload-to-result test. Physical phones and Safari were not tested.
-
-The commands above intentionally listen on loopback. For a phone on your own trusted LAN, bind the native server to the host's LAN IP and visit its port 8501. The browser uploads images to that host; the app has no user authentication. Do not expose it directly to the internet. Use access controls and TLS if you provide a shared service.
-
-## Docker and training
+### Docker (CPU)
 
 ```sh
 docker compose up --build frontend
 ```
 
-Open http://localhost:8501. Default Compose serves the CPU UI, binds the published port to loopback, persists the Torch cache, and mounts optional custom weights read-only. Starting the viewer does **not** start training or require NVIDIA hardware.
+The default Compose UI binds the host port to loopback, persists the Torch cache and mounts optional custom weights read-only. It does not launch training. The native application uses CUDA if available, otherwise CPU. Native M2 CPU was tested; no MPS throughput claim.
 
-Training is separate and optional. Supply your own permitted dataset under `data/cars/train/images` (JPG) and `data/cars/train/labels` (matching YOLO text filenames). Each label row is `class x_center y_center width height`, normalized. Prepare a **single car class**: the dataset loader treats every row as a car. One cell of the grid can represent only one object. Run the existing training path on a compatible Linux NVIDIA host with the NVIDIA Container Toolkit:
+## Photo detection
+
+1. Upload a JPG or PNG up to 16 MiB and 16 megapixels.
+2. Select a detector and click **Analyze photo**.
+3. Adjust minimum confidence to redraw detections without repeating inference; switching model or replacing the uploaded file clears the old count.
+
+| Detector | Use when | Default confidence |
+|---|---|---:|
+| Pretrained · COCO SSDLite | Lightweight general-photo baseline | .45 |
+| General photos · FPN640 | Higher recall on measured ordinary photos, at higher compute/memory cost | .55 |
+| Custom · VeloTrack ResNet18 | Compare a compatible, trusted original 7×7 grid checkpoint | .45 |
+| Optional traffic-camera profiles | Use already available compatible camera-specific checkpoints | .35 / .25 / .55 |
+
+Only the COCO **car** category is counted by the pretrained models (not trucks, buses or motorcycles). The original grid supports only one car per grid cell. Small cars, night scenes, rain, glare and occlusions may be missed; lowering confidence can increase false detections. Check the boxes rather than relying solely on counts.
+
+The two official pretrained presets download approximately 13 MiB and 74 MiB of weights, respectively. Optional trusted checkpoints are **not distributed** with this repository. The following names or environment variable overrides make them available:
+
+| Default file in `weights/` | Override | Model |
+|---|---|---|
+| `model_weights.pth` | `VELOTRACK_WEIGHTS` | Original ResNet18 |
+| `traffic-ssdlite-v1.pth` | `VELOTRACK_TRAFFIC_WEIGHTS` | Camera SSDLite 320 |
+| `traffic-mixed480-v2.pth` | `VELOTRACK_MIXED_WEIGHTS` | Camera SSDLite 480 |
+| `traffic-fpn640-v1.pth` | `VELOTRACK_FPN_WEIGHTS` | Camera FPN640 (release digest verified) |
+
+Camera profiles only appear when their local checkpoint exists. Missing or incompatible weights must not produce silently random results. Detector weights and training datasets have their own licensing terms, separate from the source code license.
+
+## Video passages
+
+Open **Video** in the sidebar. Upload an H.264 MP4 (maximum 30 seconds, 16 MiB, Full HD pixel area, 60 fps). Choose the detector, confidence and a vertical or horizontal counting line. Position is a percentage from the left or top, respectively. Click **Count passages**. A car must appear on both sides of the line to register a passage, so a parked car is not a passage.
+
+- Counts are separate for each direction: left → right/right → left or top → bottom/bottom → top.
+- Preview the annotated, silent MP4; download it and the CSV (`time_s,clip_track_id,direction`). Track IDs are temporary and valid only for the uploaded clip.
+- Processing samples 5 fps, scales frames to at most 640×640 and uses temporary files removed at the end. Inference has a three-minute cap. This is not a live stream, license-plate reader, multi-camera tracker or surveillance identity system.
+- Choose fixed-camera clips. Camera motion, missed detections, occlusion, close overlaps and vehicles crossing between sampled frames can distort counts. Synthetic positive/negative controls were verified; accuracy against annotated real traffic video has not yet been measured.
+
+## Measured results
+
+On the Apple M2 CPU, warmed single-photo inference/filtering/drawing (not model load, upload, decode or browser rendering) on the frozen 72-photo COCO panel:
+
+| General detector | Car F1 | Count MAE | Median processing | Peak process RSS |
+|---|---:|---:|---:|---:|
+| COCO SSDLite (.45) | .169 | 1.67 | 65.6 ms | 450 MiB |
+| General FPN640 (.55) | .512 | .83 | 202.9 ms | 899 MiB |
+
+The optional camera FPN640 matched 69/130 labeled cars versus 56/130 for general FPN on 20 held-out frames from one camera, but scored lower on general photos. No new broad accuracy guarantee. Three additional calibration/tiling trials improved small-object coverage in some conditions, but excess false detections or ~4.5× latency prevented promotion. See [evaluation notes and reproduction](research/README.md); shipped thresholds stay unchanged.
+
+To measure your own photo:
+
+```sh
+python frontend/benchmark.py --image road.jpg --detector coco_fpn --runs 30
+```
+
+## Training (optional)
+
+The original YOLO-like 7×7 grid is separate from the pretrained viewer. Supply a permitted single-car-class dataset under `data/cars/train/images` and matching normalized YOLO files under `data/cars/train/labels`. Training requires a suitable NVIDIA Linux environment with the Container Toolkit:
 
 ```sh
 docker compose --profile train run --build --rm backend
 ```
 
-[Training](backend/src/train.py) writes epoch and final checkpoints into `weights/`. The full training and container builds were not exercised in the M2 inference test. Dataset and external model weight rights are separate from this project's source code.
+Checkpoints are saved under `weights/`; training, GPU throughput, actual cross-platform performance and physical mobile devices are not validated by the present smoke tests. Mobile devices can use the web UI on a trusted local network; this is not a native mobile app.
 
 ## Inside the repository
 
-| Path | Responsibility |
-| --- | --- |
-| [frontend/app.py](frontend/app.py) | Upload, select a detector, set the threshold and inspect the annotated photo |
-| [frontend/engine.py](frontend/engine.py) | Device-aware inference, strict weight loading, filtering and annotation |
-| [frontend/model.py](frontend/model.py) | Original inference network; [training counterpart](backend/src/model.py) shares the parameter layout |
-| [backend/src](backend/src) | Dataset loader, research model and training loop |
-| [frontend/benchmark.py](frontend/benchmark.py) | Repeatable single-photo latency and process-memory measurement |
-| [tests](tests) | Offline regression tests for thresholds, filtering, NMS, clipping and missing weights |
+| Path | Purpose |
+|---|---|
+| [`frontend/app.py`](frontend/app.py) | Single-photo workflow |
+| [`frontend/pages/Video.py`](frontend/pages/Video.py) | Clip workflow and results |
+| [`frontend/engine.py`](frontend/engine.py) | Shared local model inference and box processing |
+| [`frontend/passages.py`](frontend/passages.py) | Per-clip association and directional crossing events |
+| [`frontend/video_analysis.py`](frontend/video_analysis.py) | Bounded FFmpeg decoding, annotation and CSV export |
+| [`backend/src`](backend/src) | Original research model and training loop |
+| [`research`](research) | Evaluation methods and aggregate findings |
+
+## Tests
 
 ```sh
 python -m unittest discover -s tests -v
+python tests/smoke_ui.py
 ```
 
-The desktop/mobile-width browser smoke also exercised both detectors, drawing the boxes, and a malformed upload. Future work: evaluate precision/recall on labeled held-out scenes and validate hardware-specific deployments before making broader accuracy or performance claims.
+For browser smoke tests use Playwright, Chrome and the running local app:
 
-## License
+```sh
+python -m pip install playwright
+python tests/smoke_interactive_browser.py --url http://127.0.0.1:8501 --image road.jpg
+python tests/smoke_video_browser.py --url http://127.0.0.1:8501 --expect-count 0
+```
 
-Original VeloTrack source code is released under the [MIT License](LICENSE). Third-party libraries, model weights, photos and datasets retain their own terms.
+The interactive photo fixture should contain detections that change with confidence. Video testing constructs a synthetic MP4 with FFmpeg; the optional `--photo`/`--crop` arguments let you make a positive crossing control from a permitted vehicle photo. Tested with desktop Chrome and 390px mobile-sized viewport. See [evaluation notes](research/README.md) for limitations.
+
+License: [MIT](LICENSE) (source code only).
