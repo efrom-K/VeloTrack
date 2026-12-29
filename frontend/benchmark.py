@@ -7,7 +7,7 @@ except ImportError:  # Windows
 from PIL import Image
 from engine import load, detect
 p=argparse.ArgumentParser()
-p.add_argument("--detector",choices=["grid","coco"],default="coco")
+p.add_argument("--detector",choices=["grid","coco","coco_fpn","traffic","traffic480","traffic_fpn"],default="coco")
 p.add_argument("--image",required=True)
 p.add_argument("--runs",type=int,default=30)
 opts=p.parse_args()

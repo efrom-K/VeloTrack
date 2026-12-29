@@ -19,6 +19,9 @@ jobs:
         if: runner.os != 'macOS'
         run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 torchvision==0.24.1
       - run: python -m pip install -r frontend/requirements.txt
+      - name: Install video tools for Linux integration checks
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: python -m unittest discover -s tests -v
       - name: Streamlit entry point without model download
         run: python tests/smoke_ui.py
